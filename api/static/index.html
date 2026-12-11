@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type de document</title>
+<style>
+  :root {
+    --bg: #eef1f4;
+    --panel: #ffffff;
+    --ink: #1b2a3a;
+    --muted: #5d6b7a;
+    --line: #cfd7df;
+    --accent: #0f6b6b;
+    --accent-soft: #d6ecec;
+    --warn: #8a5a00;
+    --error: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 56px; }
+  h1 { font: 600 2rem/1.2 Georgia, "Times New Roman", serif; margin: 0 0 8px; }
+  .intro { margin: 0 0 28px; color: var(--muted); max-width: 60ch; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 20px;
+    min-height: 420px;
+  }
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; text-align: center; height: 100%; min-height: 380px;
+    border: 2px dashed var(--line); border-radius: 4px; padding: 20px; cursor: pointer;
+    color: var(--muted);
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+  .drop:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .drop strong { color: var(--ink); font-size: 1.05rem; }
+  .preview { display: none; flex-direction: column; gap: 12px; height: 100%; }
+  .preview img {
+    width: 100%; max-height: 360px; object-fit: contain;
+    background: #f7f8fa; border: 1px solid var(--line); border-radius: 4px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: .9rem; color: var(--muted); }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button {
+    font: inherit; font-weight: 600; color: #fff; background: var(--accent);
+    border: 0; border-radius: 4px; padding: 8px 14px; cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .empty { color: var(--muted); margin: 0; }
+  .result-label { color: var(--muted); font-size: .9rem; margin: 0; }
+  .result-class { font: 600 2.2rem/1.15 Georgia, "Times New Roman", serif; margin: 2px 0 2px; }
+  .result-conf { margin: 0 0 6px; font-weight: 600; color: var(--accent); }
+  .result-conf.low { color: var(--warn); }
+  .notice { margin: 0 0 18px; font-size: .9rem; color: var(--warn); }
+  ul.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .bar-head { display: flex; justify-content: space-between; font-size: .9rem; }
+  .track { height: 8px; background: #e4e9ee; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .fill { height: 100%; width: 0; background: #9aa8b6; border-radius: 4px; transition: width .5s ease; }
+  li.top .fill { background: var(--accent); }
+  li.top .bar-head { font-weight: 600; }
+  .error { color: var(--error); font-weight: 600; margin: 0; }
+  .limits { margin-top: 24px; font-size: .88rem; color: var(--muted); max-width: 78ch; }
+  .busy { color: var(--muted); margin: 0; }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quel type de document ?</h1>
+  <p class="intro">Importez l'image d'un document scanné. Le modèle propose l'un des dix types qu'il connaît.</p>
+
+  <div class="layout">
+    <section class="panel" aria-label="Document">
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choisir une image de document">
+        <strong>Déposez une image ici</strong>
+        <span>ou cliquez pour choisir un fichier (JPG, PNG, TIFF, 10 Mo maximum)</span>
+      </div>
+      <div id="preview" class="preview">
+        <img id="img" alt="Aperçu du document importé">
+        <div class="row">
+          <span id="fname" class="name"></span>
+          <button id="reset" class="secondary" type="button">Changer d'image</button>
+        </div>
+      </div>
+      <input id="file" type="file" accept="image/*" hidden>
+    </section>
+
+    <section class="panel" aria-live="polite" aria-label="Résultat">
+      <div id="out"><p class="empty">Le résultat apparaîtra ici.</p></div>
+    </section>
+  </div>
+
+
+</main>
+
+<script>
+const NAMES = {
+  ADVE: "Publicité", Email: "Email", Form: "Formulaire", Letter: "Lettre", Memo: "Mémo",
+  News: "Article de presse", Note: "Note", Report: "Rapport", Resume: "CV",
+  Scientific: "Article scientifique"
+};
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), file = $("file"), out = $("out");
+const pct = (p) => (p * 100).toFixed(p < 0.1 ? 1 : 0).replace(".", ",") + " %";
+
+drop.addEventListener("click", () => file.click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); });
+file.addEventListener("change", () => { if (file.files[0]) handle(file.files[0]); });
+$("reset").addEventListener("click", () => {
+  file.value = "";
+  $("preview").style.display = "none";
+  drop.style.display = "flex";
+  out.innerHTML = '<p class="empty">Le résultat apparaîtra ici.</p>';
+});
+
+function showError(msg) {
+  out.innerHTML = "";
+  const p = document.createElement("p");
+  p.className = "error";
+  p.textContent = msg;
+  out.appendChild(p);
+}
+
+async function handle(f) {
+  if (!f.type.startsWith("image/")) { showError("Ce fichier n'est pas une image. Importez un JPG, PNG ou TIFF."); return; }
+  if (f.size > 10 * 1024 * 1024) { showError("Le fichier dépasse 10 Mo. Importez une image plus légère."); return; }
+
+  $("img").src = URL.createObjectURL(f);
+  $("fname").textContent = f.name;
+  drop.style.display = "none";
+  $("preview").style.display = "flex";
+  out.innerHTML = '<p class="busy">Analyse en cours…</p>';
+
+  const body = new FormData();
+  body.append("file", f);
+  try {
+    const r = await fetch("/predict", { method: "POST", body });
+    const data = await r.json();
+    if (!r.ok) { showError(data.detail || "L'analyse a échoué. Réessayez."); return; }
+    render(data);
+  } catch (e) {
+    showError("Impossible de joindre le serveur. Vérifiez qu'il est lancé.");
+  }
+}
+
+function render(data) {
+  const top = data.probabilites[0];
+  const low = top.probabilite < 0.6;
+  out.innerHTML = "";
+
+  const label = document.createElement("p");
+  label.className = "result-label";
+  label.textContent = "Type probable";
+  const name = document.createElement("p");
+  name.className = "result-class";
+  name.textContent = NAMES[top.classe] || top.classe;
+  const conf = document.createElement("p");
+  conf.className = "result-conf" + (low ? " low" : "");
+  conf.textContent = low ? "Confiance faible : " + pct(top.probabilite) : "Probabilité : " + pct(top.probabilite);
+  out.append(label, name, conf);
+
+  if (low) {
+    const n = document.createElement("p");
+    n.className = "notice";
+    n.textContent = "Le modèle hésite entre plusieurs types. Vérifiez le document à la main.";
+    out.appendChild(n);
+  }
+
+  const ul = document.createElement("ul");
+  ul.className = "bars";
+  data.probabilites.forEach((row, i) => {
+    const li = document.createElement("li");
+    if (i === 0) li.className = "top";
+    const head = document.createElement("div");
+    head.className = "bar-head";
+    const a = document.createElement("span");
+    a.textContent = NAMES[row.classe] || row.classe;
+    const b = document.createElement("span");
+    b.textContent = pct(row.probabilite);
+    head.append(a, b);
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    track.appendChild(fill);
+    li.append(head, track);
+    ul.appendChild(li);
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (row.probabilite * 100) + "%"; }));
+  });
+  out.appendChild(ul);
+}
+</script>
+</body>
+</html>

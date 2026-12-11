@@ -1,0 +1,16 @@
+              precision    recall  f1-score   support
+
+        ADVE      1.000     0.971     0.985        34
+       Email      0.966     0.944     0.955        90
+        Form      0.803     0.877     0.838        65
+      Letter      0.854     0.894     0.874        85
+        Memo      0.898     0.849     0.873        93
+        News      0.867     0.929     0.897        28
+        Note      0.864     0.633     0.731        30
+      Report      0.821     0.575     0.676        40
+      Resume      0.850     0.944     0.895        18
+  Scientific      0.566     0.769     0.652        39
+
+    accuracy                          0.852       522
+   macro avg      0.849     0.839     0.838       522
+weighted avg      0.861     0.852     0.852       522
